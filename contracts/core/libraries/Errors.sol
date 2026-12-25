@@ -185,4 +185,14 @@ library Errors {
     error InvalidDestinationEid();
     error InvalidMsgType();
     error NotEnoughNativeFee(uint256 msgValue, uint256 totalFee);
+
+    // Intent Executor
+    error IntentUnauthorized();
+    error IntentNonEOA();
+    error IntentInvalidSignature();
+    error IntentInvalidStatus();
+    error IntentExpired();
+    error IntentMulticallExpired();
+    error IntentOverfilled();
+    error IntentInsufficientOut();
 }

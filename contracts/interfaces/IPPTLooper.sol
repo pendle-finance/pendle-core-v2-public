@@ -106,8 +106,8 @@ interface IPPTLooperEIP712Types {
         bytes postStateCheckData;
     }
 
-    /// @notice Swaps the box's whole debt token balance on this chain to the token out, then sends it to the
-    ///         owner, or bridges it when the destination is the other chain.
+    /// @notice Swaps the box's whole debt token or PT balance on this chain (the executor picks) to the token out,
+    ///         then sends it to the owner, or bridges it when the destination is the other chain.
     struct SwapBridgeWithdrawAllRequest {
         RequestHeader header;
         /// @notice true: the destination is the spoke. false: the hub.
@@ -122,6 +122,8 @@ interface IPPTLooperEIP712Types {
 
     struct SwapBridgeWithdrawAllMessage {
         address owner;
+        /// @notice true: swap the box's whole PT balance. false: its whole debt token balance.
+        bool usePtIn;
         BoxApprovedCall swap;
         /// @notice Min `netOut / netIn` (WAD) of the swap. 0: no check.
         uint256 minSwapRate;

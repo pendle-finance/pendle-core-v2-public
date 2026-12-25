@@ -173,6 +173,11 @@ library PMath {
         return Int128(Int(x));
     }
 
+    function Int224(int256 x) internal pure returns (int224) {
+        require(type(int224).min <= x && x <= type(int224).max);
+        return int224(x);
+    }
+
     /*///////////////////////////////////////////////////////////////
                                UNSIGNED CASTS
     //////////////////////////////////////////////////////////////*/

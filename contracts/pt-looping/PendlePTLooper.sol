@@ -217,7 +217,7 @@ contract PendlePTLooper is PTLooperBase {
 
         uint256 postBal;
         {
-            address tokenIn = _debtTokenHere(s.bd);
+            address tokenIn = ms.usePtIn ? _ptHere(s.bd) : _debtTokenHere(s.bd);
             (postBal,) = _boxSwapToken(s.box, tokenIn, _boxBal(s.box, tokenIn), tokenOutHere, ms.minSwapRate, ms.swap);
         }
 
@@ -380,6 +380,12 @@ contract PendlePTLooper is PTLooperBase {
     function _debtTokenHere(BoxData memory bd) internal view returns (address) {
         if (_onHub(bd)) return bd.hubDebtToken;
         if (_onSpoke(bd)) return bd.spokeDebtToken;
+        revert("PTLooper: unsupported chainid");
+    }
+
+    function _ptHere(BoxData memory bd) internal view returns (address) {
+        if (_onHub(bd)) return bd.hubPt;
+        if (_onSpoke(bd)) return bd.spokePt;
         revert("PTLooper: unsupported chainid");
     }
 

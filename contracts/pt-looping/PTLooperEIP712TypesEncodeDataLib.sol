@@ -169,18 +169,18 @@ library PTLooperEIP712TypesEncodeDataLib {
     
     // IPPTLooper.sol > IPPTLooperEIP712Types > SwapBridgeWithdrawAllMessage
     function encodeData(IPPTLooperEIP712Types.SwapBridgeWithdrawAllMessage memory data) internal pure
-        tempReplaceMem(_mPos(data), 32, encodeData(data.swap))
-        tempReplaceMem(_mPos(data), 96, encodeData(data.bridge))
-        tempReplaceMem(_mPos(data), 128, encodeData(data.postStateCheckData))
+        tempReplaceMem(_mPos(data), 64, encodeData(data.swap))
+        tempReplaceMem(_mPos(data), 128, encodeData(data.bridge))
+        tempReplaceMem(_mPos(data), 160, encodeData(data.postStateCheckData))
         /* TypeHash calculation: keccak256(
-            "SwapBridgeWithdrawAllMessage(address owner,BoxApprovedCall swap,uint256 minSwapRate,BridgeData bridge,bytes postStateCheckData)" 
+            "SwapBridgeWithdrawAllMessage(address owner,bool usePtIn,BoxApprovedCall swap,uint256 minSwapRate,BridgeData bridge,bytes postStateCheckData)" 
             "BoxApprovedCall(address extRouter,address approve,bytes callData)" 
             "BridgeData(BoxApprovedCall call,uint256 maxAmount,uint256 nativeFee)" 
         ); */
-        tempReplaceMem(_mPos(data), -32, 0x7cc1b15ccedaf263db15ec8f89f9160e8f4ba28e2c396709482a83c6fa6f16af)
+        tempReplaceMem(_mPos(data), -32, 0x88d4873a75bed832aa09aa806adb4d02016e68cc22b5c5c118b4a9a7995a874c)
         returns (bytes32 res)
     {
-        assembly { res := keccak256(sub(data, 32), 192) }
+        assembly { res := keccak256(sub(data, 32), 224) }
     }
     
     function _mPos(IPPTLooperEIP712Types.SwapBridgeWithdrawAllMessage memory data) private pure returns (bytes32 res) {

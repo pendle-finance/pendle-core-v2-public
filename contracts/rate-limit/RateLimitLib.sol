@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-pragma solidity ^0.8.30;
+pragma solidity ^0.8.34;
 
 import {PMath} from "../core/libraries/math/PMath.sol";
 
 /// @dev netBurn > 0 is burn volume consuming the capacity, < 0 is credit banked by mints.
-/// It decays toward zero at capacity per decay window and never leaves [-capacity, capacity].
+/// It decays toward zero at capacity per decay window.
+/// netBurn never goes above capacity. Mints can take it below -capacity, and that extra credit
+/// counts only in the transaction that minted it.
+/// The stored value may stay below -capacity until the meter is next written. From the next
+/// transaction on, availableBurn and the hooks read it as -capacity; getRateLimitData returns it as stored.
 struct RateLimitData {
     // slot 0: written on every hook
     int224 netBurn;
@@ -24,8 +28,8 @@ library RateLimitLib {
     function recordMint(RateLimitData storage self, uint256 amount) internal {
         if (amount == 0) return;
 
-        (int256 net, int256 cap,) = _settled(self);
-        _store(self, PMath.max(net - PMath.Int(amount), -cap));
+        (int256 net,) = _settled(self);
+        _store(self, net - PMath.Int(amount));
     }
 
     /// @dev `token` is the SY being burned, also for the aggregate meter
@@ -34,7 +38,7 @@ library RateLimitLib {
     {
         if (amount == 0) return;
 
-        (int256 net,, uint256 available) = _settled(self);
+        (int256 net, uint256 available) = _settled(self);
         require(amount <= available, BurnLimitExceeded(token, account, amount, available, isAggregate));
         _store(self, net + PMath.Int(amount));
     }
@@ -44,32 +48,34 @@ library RateLimitLib {
     }
 
     function setCapacity(RateLimitData storage self, uint192 capacity) internal {
-        (int256 net,,) = _settled(self);
+        (int256 net,) = _settled(self);
         self.capacity = capacity;
         _store(self, PMath.clamp(net, -PMath.Int(capacity), PMath.Int(capacity)));
     }
 
     function setDecayWindow(RateLimitData storage self, uint32 burnDecayWindow, uint32 mintDecayWindow) internal {
         // book the decay accrued under the old windows before switching
-        (int256 net,,) = _settled(self);
+        (int256 net,) = _settled(self);
         self.burnDecayWindow = burnDecayWindow;
         self.mintDecayWindow = mintDecayWindow;
         _store(self, net);
     }
 
     function availableBurn(RateLimitData storage self) internal view returns (uint256 available) {
-        (,, available) = _settled(self);
+        (, available) = _settled(self);
     }
 
-    /// @dev |net| <= capacity <= uint192.max, so the int224 cast cannot truncate
     function _store(RateLimitData storage self, int256 net) private {
-        self.netBurn = int224(net);
+        self.netBurn = PMath.Int224(net);
         self.lastUpdated = uint32(block.timestamp);
+        _openTxSession(self);
     }
 
-    function _settled(RateLimitData storage self) private view returns (int256 net, int256 cap, uint256 available) {
+    function _settled(RateLimitData storage self) private view returns (int256 net, uint256 available) {
         net = self.netBurn;
-        cap = PMath.Int(self.capacity);
+        int256 cap = PMath.Int(self.capacity);
+        // credit past -cap is valid only in the tx that wrote it
+        if (net < -cap && !_inTxSession(self)) net = -cap;
 
         uint256 window = net > 0 ? self.burnDecayWindow : self.mintDecayWindow;
         uint256 elapsed = block.timestamp - self.lastUpdated;
@@ -80,5 +86,18 @@ library RateLimitLib {
             net = net > 0 ? remaining : -remaining;
         }
         available = PMath.Uint(cap - net);
+    }
+
+    /// @dev true once this tx has written the meter; set by `_store`, so reads do not open a session
+    function _inTxSession(RateLimitData storage self) private view returns (bool res) {
+        assembly ("memory-safe") {
+            res := tload(self.slot)
+        }
+    }
+
+    function _openTxSession(RateLimitData storage self) private {
+        assembly ("memory-safe") {
+            tstore(self.slot, 1)
+        }
     }
 }

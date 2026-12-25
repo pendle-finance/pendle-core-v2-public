@@ -24,6 +24,7 @@ interface IPRateLimiter {
 
     function isRateLimited(address token) external view returns (bool);
     /// @notice Per-token meters are in SY shares; address(0) keys the aggregate meter, in 18-decimal USD.
+    /// @notice see RateLimitData for field semantics.
     function getRateLimitData(address token) external view returns (RateLimitData memory);
     /// @notice A burn must also clear availableBurn(address(0)) for its USD value.
     function availableBurn(address token) external view returns (uint256);

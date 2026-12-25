@@ -28,7 +28,8 @@ contract PendleGovernanceProxy is AccessControlUpgradeable, UUPSUpgradeable, IPG
     // Changes on execution:
     // - aggregate(Call[]): is now callable by [ADMIN] only
     // - aggregateWithScopedAccess(Call[]): new function to let anyone with scoped access
-    // to execute calls
+    // to execute calls. A selector admin of a selector can call that selector on ANY target
+    // directly, without first granting scoped access to itself.
 
     mapping(address caller => mapping(bytes4 selector => bool isAdmin)) public isSelectorAdminOf;
     mapping(address caller => mapping(bytes4 selector => mapping(address target => bool isAllowed))) public
@@ -80,7 +81,10 @@ contract PendleGovernanceProxy is AccessControlUpgradeable, UUPSUpgradeable, IPG
     function aggregateWithScopedAccess(Call[] calldata calls) external payable returns (bytes[] memory) {
         for (uint256 i = 0; i < calls.length; i++) {
             bytes4 selector = bytes4(calls[i].callData[:4]);
-            require(hasScopedAccess[msg.sender][selector][calls[i].target], "PGP: n/a");
+            require(
+                isSelectorAdminOf[msg.sender][selector] || hasScopedAccess[msg.sender][selector][calls[i].target],
+                "PGP: n/a"
+            );
         }
 
         return _aggregate(calls);
